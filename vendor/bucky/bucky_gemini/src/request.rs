@@ -12,6 +12,7 @@ use native_tls::{Protocol, TlsConnector};
 use url::Url;
 
 use std::convert::TryFrom;
+use std::io::Write;
 use std::path::Path;
 use std::time::Duration;
 
@@ -68,7 +69,7 @@ fn open_tcp_stream(url: &Url, default_port: u16) -> Result<std::net::TcpStream, 
 
 /// Use a stream given `std::io::Write` to write a request
 fn use_stream_do_request(req: &str, stream: &mut dyn std::io::Write) -> Result<(), RequestError> {
-    _ = stream.write(req.as_bytes())?;
+    stream.write_all(req.as_bytes())?;
     Ok(())
 }
 
@@ -103,7 +104,20 @@ fn make_gemini_request(
     cert_dir: Option<&Path>,
 ) -> Result<protocol::Response, RequestError> {
     let request = Request::from(url);
-    if request.raw_string.len() > 1024 + 2 {
+    make_secure_request(url, &request.raw_string, &[], known_hosts, cert_dir)
+}
+
+/// Send a Gemini-family request over the TLS connection whose certificate is
+/// pinned in the shared TOFU store. Titan uses this path for both its upload
+/// request line and body.
+pub(crate) fn make_secure_request(
+    url: &Url,
+    request_line: &str,
+    body: &[u8],
+    known_hosts: &Path,
+    cert_dir: Option<&Path>,
+) -> Result<protocol::Response, RequestError> {
+    if request_line.len() > 1024 + 2 {
         return Err(RequestError::UrlTooLong);
     }
     let port = url.port().unwrap_or(1965);
@@ -143,10 +157,13 @@ fn make_gemini_request(
                 host: key,
                 fingerprint: cert.fingerprint,
                 expires: cert.expires,
-            })
+            });
         }
     }
-    use_stream_do_request(request.raw_string.as_str(), &mut tls_stream)?;
+    use_stream_do_request(request_line, &mut tls_stream)?;
+    if !body.is_empty() {
+        tls_stream.write_all(body)?;
+    }
     use_stream_get_resp(&mut tls_stream)
 }
 

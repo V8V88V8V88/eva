@@ -21,7 +21,7 @@ impl Dialogs {
     pub fn show_about(window: &gtk::ApplicationWindow) {
         let about = adw::AboutDialog::builder()
             .application_name("Eva")
-            .application_icon("eva")
+            .application_icon("com.v8v88v8v88.eva")
             .developer_name("Vaibhav Pratap Singh")
             .developers(["Vaibhav Pratap Singh", "Nathan Fisher (original author)"])
             .version(env!("CARGO_PKG_VERSION"))

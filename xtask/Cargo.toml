@@ -2,10 +2,10 @@
 name = "xtask"
 version = "0.1.0"
 authors = ["Nathan Fisher <jeang3nie@hitchhiker-linux.org>"]
-edition = "2021"
-rust-version = "1.85"
+edition = "2024"
+rust-version = "1.98"
 
 [dependencies]
-resvg = "0.48"
-usvg = "0.48"
+resvg = "0.51"
+usvg = "0.51"
 tiny-skia = "0.12"

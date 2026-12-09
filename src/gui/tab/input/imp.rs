@@ -1,9 +1,9 @@
 use {
     adw::subclass::prelude::*,
     gtk::{
-        glib::{self, clone, subclass::InitializingObject, SignalHandlerId},
-        prelude::*,
         CompositeTemplate,
+        glib::{self, SignalHandlerId, clone, subclass::InitializingObject},
+        prelude::*,
     },
     std::cell::RefCell,
 };

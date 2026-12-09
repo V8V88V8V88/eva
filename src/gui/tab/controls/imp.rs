@@ -1,8 +1,8 @@
 use gtk::{
+    CompositeTemplate,
     glib::{self, clone, subclass::InitializingObject},
     prelude::*,
     subclass::prelude::*,
-    CompositeTemplate,
 };
 
 #[derive(CompositeTemplate, Default)]

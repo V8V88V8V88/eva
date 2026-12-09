@@ -1,0 +1,38 @@
+id: com.v8v88v8v88.eva
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: eva
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --filesystem=xdg-download
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+modules:
+  - name: eva
+    buildsystem: simple
+    build-options:
+      env:
+        CARGO_HOME: /run/build/eva/cargo
+        CARGO_NET_OFFLINE: 'true'
+    build-commands:
+      - cargo --offline build --release --locked
+      - install -Dm755 target/release/eva /app/bin/eva
+      - install -Dm644 data/com.v8v88v8v88.eva.desktop /app/share/applications/com.v8v88v8v88.eva.desktop
+      - install -Dm644 data/com.v8v88v8v88.eva.metainfo.xml /app/share/metainfo/com.v8v88v8v88.eva.metainfo.xml
+      - install -Dm644 data/eva.svg /app/share/icons/hicolor/scalable/apps/com.v8v88v8v88.eva.svg
+    sources:
+      - type: dir
+        path: ..
+        skip:
+          - target
+          - .flatpak-builder
+          - build-aux/build
+          - build-aux/repo
+      - cargo-sources.json

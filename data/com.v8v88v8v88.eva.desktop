@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Eva
+GenericName=Gemini Browser
+Comment=Browse the plain-text Internet.
+Categories=Network;GTK;
+Icon=com.v8v88v8v88.eva
+Exec=eva %u
+Terminal=false
+Type=Application
+MimeType=x-scheme-handler/gemini;x-scheme-handler/titan;x-scheme-handler/gopher;x-scheme-handler/spartan;x-scheme-handler/finger;
+X-GNOME-UsesNotifications=true
+Keywords=gemini;gopher;finger;spartan;smolweb;browser;

@@ -11,7 +11,7 @@ Contents
 ## Introduction
 Eva was created by Nathan Fisher. I picked it up after it stopped being updated, and keep it working with current GTK4 and Rust.
 
-Eva is a [gemini protocol](https://gemini.circumlunar.space/) browser written in
+Eva is a [gemini protocol](https://geminiprotocol.net/) browser written in
 [Rust](https://rust-lang.org) using the [gtk+](https://gtk-rs.org/) toolkit. Eva
 is focused on delivering a simple yet powerful interface and clear, readable
 and beautiful page rendering. It has no designs on being the most fully featured
@@ -48,7 +48,9 @@ that when Eva sees an official release it will be a polished user experience.
    - [x] Sensitive user input
    - [x] Downloads
    - [x] Save content
- - [ ] Titan protocol
+ - [x] Titan protocol
+   - [x] Upload files with optional MIME type and token
+   - [x] Share Gemini TLS trust and client certificates
  - [x] Gopher protocol
    - [x] Render gophermaps
    - [x] Display text
@@ -89,22 +91,34 @@ that when Eva sees an official release it will be a polished user experience.
 | Ctrl/Shift/A | Open about dialog |
 
 ## Installing
-### Arch Linux
-Install the [eva-browser](https://aur.archlinux.org/packages/eva-browser) package
-from the aur. Alternatively, beginning with the 0.3.0 release, releases on Codeberg
-and Github include an Arch `PKGBUILD` file.
-### FreeBSD
-Beginning with the 0.3.0 release, there is a binary package for FreeBSD 13 and the
-x86_64 architecture included in the releases on Codeberg and Github.
-### All others
+### Flatpak
+Download `eva-<version>.flatpak` from the
+[latest release](https://github.com/V8V88V8V88/eva/releases/latest) and install it:
+
+```sh
+flatpak install --user eva-0.5.0.flatpak
+flatpak run com.v8v88v8v88.eva
+```
+
+The GNOME runtime is installed from Flathub if it is missing.
+### From source
 See the [Building](#building) section below.
 
 ## Building
+Eva needs Rust 1.98 or newer and the development files for GTK 4.24 or newer
+and libadwaita 1.10 or newer.
+
 ```sh
 # clone the source
-git clone https://codeberg.org/jeang3nie/eva.git
+git clone https://github.com/V8V88V8V88/eva.git
 cd eva
 cargo build --release
 # To gather all release files into target/dist
 cargo xtask dist
 ```
+
+### Flatpak
+```sh
+flatpak-builder --user --install --force-clean build-aux/build build-aux/com.v8v88v8v88.eva.yml
+```
+After changing `Cargo.lock`, regenerate `build-aux/cargo-sources.json`.

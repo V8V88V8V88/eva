@@ -4,17 +4,17 @@ mod dialogs;
 pub mod tab;
 pub mod uri;
 use {
-    crate::{config, CONFIG, HISTORY, PRIVATE},
+    crate::{CONFIG, HISTORY, PRIVATE, config},
     adw::prelude::{AdwDialogExt, AlertDialogExt, AlertDialogExtManual},
     dialogs::Dialogs,
     gemview::GemView,
     gtk::{
+        Application, CssProvider, ResponseType,
         gdk::Display,
         gio::{Cancellable, Notification},
         glib,
-        glib::{char::Char, clone, OptionArg, OptionFlags},
+        glib::{OptionArg, OptionFlags, char::Char, clone},
         prelude::*,
-        Application, CssProvider, ResponseType,
     },
     mime2ext::mime2ext,
     std::{
@@ -90,8 +90,9 @@ impl Gui {
             Some(cfg.general.homepage.as_str())
         } else {
             uri
-        };
-        if let Some(uri) = uri {
+        }
+        .map(str::to_string);
+        if let Some(uri) = uri.as_deref() {
             if let Ok(u) = Url::parse(uri) {
                 let host = u.host_str().unwrap_or(match u.scheme() {
                     "about" => "New Tab",
@@ -101,7 +102,6 @@ impl Gui {
             }
             newtab.controls.set_uri(uri);
             newtab.controls.set_reload_button_sensitive(true);
-            newtab.viewer.visit(uri);
         }
         newtab.connect_signals();
         newtab.viewer.connect_page_load_started(clone!(
@@ -247,6 +247,9 @@ impl Gui {
                     gui.download(viewer, &mime, &filename);
                 }
             });
+        if let Some(uri) = uri {
+            newtab.viewer.visit(&uri);
+        }
         page
     }
 
@@ -474,9 +477,9 @@ impl Gui {
         self.tab_box.reorder_child_after(&self.tab_bar, sibling);
     }
 
-    fn set_general(&self, gen: &config::General) {
-        self.set_show_tabs(&gen.show_tabs);
-        self.set_tab_position(&gen.tab_position);
+    fn set_general(&self, general: &config::General) {
+        self.set_show_tabs(&general.show_tabs);
+        self.set_tab_position(&general.tab_position);
     }
 
     fn set_css(&self, colors: &config::Colors) {
@@ -556,7 +559,8 @@ impl Gui {
     fn save_page(&self) {
         if let Some(tab) = self.current_tab() {
             let viewer = tab.viewer;
-            let mut filename = if let Some(s) = viewer.uri().split('/').last() {
+            let uri = viewer.uri();
+            let mut filename = if let Some(s) = uri.split('/').next_back() {
                 match s {
                     "" => "unknown",
                     _ => s,
@@ -622,7 +626,7 @@ pub fn run() {
         flags |= gtk::gio::ApplicationFlags::NON_UNIQUE;
     }
     let application = Rc::new(gtk::Application::new(
-        Some("org.hitchhiker-linux.eva"),
+        Some("com.v8v88v8v88.eva"),
         flags,
     ));
 
@@ -656,7 +660,7 @@ pub fn run() {
         if let Err(e) = adw::init() {
             eprintln!("Failed to initialize libadwaita: {e}");
         }
-        gtk::Window::set_default_icon_name("eva");
+        gtk::Window::set_default_icon_name("com.v8v88v8v88.eva");
     });
 
     match application.register(Some(&Cancellable::new())) {

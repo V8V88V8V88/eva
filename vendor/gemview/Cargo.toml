@@ -1,8 +1,8 @@
 [package]
 name = "gemview"
 version = "0.6.0"
-edition = "2021"
-rust-version = "1.92"
+edition = "2024"
+rust-version = "1.98"
 description = "A Gemini protocol browser in a Gtk+ (v4) widget"
 authors = ["Nathan Fisher"]
 repository = "https://codeberg.org/jeang3nie/gemview"
@@ -25,4 +25,4 @@ features = [ "data", "file", "finger", "gemini", "gopher", "spartan" ]
 [dependencies.gtk]
 version = "0.11"
 package = "gtk4"
-features = ["v4_22"]
+features = ["v4_24"]

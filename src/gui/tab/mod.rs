@@ -33,6 +33,9 @@ pub struct Tab {
     page: Rc<OnceCell<adw::TabPage>>,
     pub bookmark_editor: BookmarkEditor,
     pub upload: gtk::FileChooserDialog,
+    titan_options: gtk::Box,
+    titan_mime: gtk::Entry,
+    titan_token: gtk::Entry,
     input: Input,
     sensitive: Rc<Cell<bool>>,
     pub controls: Controls,
@@ -62,6 +65,32 @@ impl Default for Tab {
             .build();
         upload.add_button("Accept", gtk::ResponseType::Accept);
         upload.add_button("Cancel", gtk::ResponseType::Cancel);
+        let titan_options = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(6)
+            .margin_start(12)
+            .margin_end(12)
+            .margin_top(6)
+            .margin_bottom(12)
+            .build();
+        titan_options.append(
+            &gtk::Label::builder()
+                .label("Titan upload options")
+                .xalign(0.0)
+                .css_classes(["heading"])
+                .build(),
+        );
+        let titan_mime = gtk::Entry::builder()
+            .placeholder_text("MIME type (detected automatically when blank)")
+            .build();
+        titan_options.append(&titan_mime);
+        let titan_token = gtk::Entry::builder()
+            .placeholder_text("Optional Titan token")
+            .visibility(false)
+            .build();
+        titan_options.append(&titan_token);
+        titan_options.set_visible(false);
+        upload.content_area().append(&titan_options);
         let scroller = gtk::ScrolledWindow::builder()
             .hexpand(true)
             .vexpand(true)
@@ -96,6 +125,9 @@ impl Default for Tab {
             input,
             sensitive: Rc::new(Cell::new(false)),
             upload,
+            titan_options,
+            titan_mime,
+            titan_token,
             bookmark_editor,
             controls,
             viewer,
@@ -130,6 +162,23 @@ fn scheme_name(scheme: &str) -> String {
         .next()
         .map(|c| c.to_uppercase().chain(chars).collect())
         .unwrap_or_default()
+}
+
+fn guess_upload_mime(path: &std::path::Path, data: &[u8]) -> String {
+    if path
+        .extension()
+        .and_then(std::ffi::OsStr::to_str)
+        .is_some_and(|extension| {
+            matches!(extension.to_ascii_lowercase().as_str(), "gmi" | "gemini")
+        })
+    {
+        return String::from("text/gemini");
+    }
+
+    let (content_type, _) = gtk::gio::content_type_guess(Some(path), Some(data));
+    gtk::gio::content_type_get_mime_type(&content_type)
+        .map(|mime| mime.to_string())
+        .unwrap_or_else(|| String::from("application/octet-stream"))
 }
 
 fn status_row(icon: &str, heading: &str) -> gtk::Box {
@@ -260,31 +309,76 @@ impl Tab {
             }
         ));
         let upload = self.upload.clone();
+        let titan_options = self.titan_options.clone();
         self.viewer.connect_request_upload(move |viewer, _url| {
+            titan_options.set_visible(false);
             if let Some(window) = viewer.root().and_downcast::<gtk::Window>() {
                 upload.set_transient_for(Some(&window));
             }
             upload.show();
         });
+        let upload = self.upload.clone();
+        let titan_options = self.titan_options.clone();
+        let titan_mime = self.titan_mime.clone();
+        let titan_token = self.titan_token.clone();
+        let controls = self.controls.clone();
+        self.viewer
+            .connect_request_titan_upload(move |viewer, uri| {
+                controls.set_uri(&uri);
+                titan_mime.set_text("");
+                titan_token.set_text("");
+                titan_options.set_visible(true);
+                if let Some(window) = viewer.root().and_downcast::<gtk::Window>() {
+                    upload.set_transient_for(Some(&window));
+                }
+                upload.show();
+            });
         self.upload.connect_response(clone!(
             #[strong(rename_to = viewer)]
             self.viewer,
+            #[strong(rename_to = titan_mime)]
+            self.titan_mime,
+            #[strong(rename_to = titan_token)]
+            self.titan_token,
             move |dlg, response| {
                 if response == gtk::ResponseType::Accept {
                     if let Some(file) = dlg.file() {
                         if let Some(path) = file.path() {
-                            if let Ok(f) = File::open(path) {
-                                let mut data: Vec<u8> = vec![];
-                                let mut reader = BufReader::new(f);
-                                if reader.read_to_end(&mut data).is_ok() {
+                            let mut data: Vec<u8> = vec![];
+                            let result = File::open(&path)
+                                .and_then(|file| BufReader::new(file).read_to_end(&mut data));
+                            match result {
+                                Ok(_) => {
                                     if let Ok(url) = Url::parse(&viewer.uri()) {
-                                        viewer.post_spartan(url, data);
+                                        match url.scheme() {
+                                            "spartan" => viewer.post_spartan(url, data),
+                                            "titan" => {
+                                                let mime = titan_mime.text();
+                                                let mime = if mime.is_empty() {
+                                                    guess_upload_mime(&path, &data)
+                                                } else {
+                                                    mime.to_string()
+                                                };
+                                                viewer.post_titan(
+                                                    url,
+                                                    data,
+                                                    mime,
+                                                    titan_token.text().to_string(),
+                                                );
+                                            }
+                                            _ => {}
+                                        }
                                     }
                                 }
+                                Err(error) => viewer.emit_by_name::<()>(
+                                    "page-load-failed",
+                                    &[&format!("Could not read the selected file: {error}")],
+                                ),
                             }
                         }
                     }
                 }
+                titan_token.set_text("");
                 dlg.hide();
             }
         ));
@@ -292,7 +386,7 @@ impl Tab {
 
     pub fn update_site_icon(&self) {
         let state = match Url::parse(&self.viewer.uri()) {
-            Ok(url) if url.scheme() == "gemini" => {
+            Ok(url) if matches!(url.scheme(), "gemini" | "titan") => {
                 if self.viewer.client_certificate_scope(&url).is_some() {
                     controls::SiteState::Identified
                 } else {
@@ -325,8 +419,10 @@ impl Tab {
         let viewer = self.viewer.clone();
         let dlg = if has_cert {
             let problem = match code {
-                61 => "is not authorised to view this page. The certificate itself may \
-                    still be accepted elsewhere on the server",
+                61 => {
+                    "is not authorised to view this page. The certificate itself may \
+                    still be accepted elsewhere on the server"
+                }
                 62 => "was not accepted as valid",
                 _ => "was not accepted",
             };
@@ -343,24 +439,29 @@ impl Tab {
                 ("replace", "Replace"),
             ]);
             dlg.set_response_appearance("remove", adw::ResponseAppearance::Destructive);
-            dlg.connect_response(None, clone!(
-                #[strong(rename_to = tab)]
-                self,
-                move |_, response| match response {
-                    "remove" => {
-                        if let Err(e) = viewer.remove_client_certificate(&url) {
-                            eprintln!("Error removing client certificate for {url}: {e}");
+            dlg.connect_response(
+                None,
+                clone!(
+                    #[strong(rename_to = tab)]
+                    self,
+                    move |_, response| match response {
+                        "remove" => {
+                            if let Err(e) = viewer.remove_client_certificate(&url) {
+                                eprintln!("Error removing client certificate for {url}: {e}");
+                            }
+                            tab.update_site_icon();
                         }
-                        tab.update_site_icon();
+                        "replace" => Self::after_certificate_change(
+                            &viewer,
+                            &url,
+                            viewer
+                                .replace_client_certificate(&url)
+                                .map_err(|e| e.to_string()),
+                        ),
+                        _ => {}
                     }
-                    "replace" => Self::after_certificate_change(
-                        &viewer,
-                        &url,
-                        viewer.replace_client_certificate(&url).map_err(|e| e.to_string()),
-                    ),
-                    _ => {}
-                }
-            ));
+                ),
+            );
             dlg
         } else {
             let dlg = adw::AlertDialog::new(
@@ -402,7 +503,7 @@ impl Tab {
         let Ok(url) = Url::parse(&self.viewer.uri()) else {
             return;
         };
-        let content = if url.scheme() == "gemini" {
+        let content = if matches!(url.scheme(), "gemini" | "titan") {
             self.gemini_site_info(&url)
         } else if insecure_scheme(url.scheme()) {
             site_info_box(
@@ -511,16 +612,19 @@ impl Tab {
         dlg.set_default_response(Some("cancel"));
         dlg.set_close_response("cancel");
         let url = url.clone();
-        dlg.connect_response(Some("remove"), clone!(
-            #[strong(rename_to = tab)]
-            self,
-            move |_, _| {
-                if let Err(e) = tab.viewer.remove_client_certificate(&url) {
-                    eprintln!("Error removing client certificate for {url}: {e}");
+        dlg.connect_response(
+            Some("remove"),
+            clone!(
+                #[strong(rename_to = tab)]
+                self,
+                move |_, _| {
+                    if let Err(e) = tab.viewer.remove_client_certificate(&url) {
+                        eprintln!("Error removing client certificate for {url}: {e}");
+                    }
+                    tab.viewer.reload();
                 }
-                tab.viewer.reload();
-            }
-        ));
+            ),
+        );
         dlg.present(Some(&self.viewer));
     }
 
@@ -535,8 +639,11 @@ impl Tab {
         } else {
             ""
         };
+        let from_scheme = Url::parse(from)
+            .map(|url| scheme_name(url.scheme()))
+            .unwrap_or_else(|_| String::from("site"));
         let dlg = adw::AlertDialog::new(
-            Some("Leave Gemini?"),
+            Some(&format!("Leave {from_scheme}?")),
             Some(&format!(
                 "{host} is redirecting to\n<tt>{}</tt>{warning}",
                 gtk::glib::markup_escape_text(&to)

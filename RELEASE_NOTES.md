@@ -1,12 +1,12 @@
 Contents
 ========
-* [unreleased](#unreleased)
+* [0.5.0](#0.5.0-release)
 * [0.4.1](#0.4.1-release)
 * [0.4.0](#0.4.0-release)
 * [0.3.1](#0.3.1-release)
 * [0.3.0](#0.3.0-release)
 
-## Unreleased
+## 0.5.0 release
 * Add Kennedy search engine to default search engines
 * Add Gemipedia to default search engines
 * Move tab sub-structures to ui definition files and subclass as Gobjects
@@ -31,6 +31,11 @@ Contents
 * Site information popover in the address bar: verified server certificate and client identity for Gemini, a warning for unencrypted protocols
 * Fall back to other resolved addresses when a connection fails
 * Use the libadwaita About dialog
+* Titan - upload files with an optional MIME type and token
+* Fix a crash when a page loaded with the pointer over a quote or preformatted block
+* Update to Rust edition 2024, GTK 4.24 and libadwaita 1.10
+* New application id `com.v8v88v8v88.eva`
+* Flatpak package
 
 ## 0.4.1 release
 * Fixes a regression caused by the new parser. This was actually due to a

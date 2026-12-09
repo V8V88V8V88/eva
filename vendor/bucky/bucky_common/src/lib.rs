@@ -87,6 +87,8 @@ pub enum RequestError {
     ResponseParseError(ResponseParseError),
     /// Occurs if the request path is not valid
     InvalidPath,
+    /// Occurs if a protocol-specific request parameter is invalid.
+    InvalidRequestParameter(String),
     UrlTooLong,
     CertificateChanged {
         host: String,
@@ -115,6 +117,9 @@ impl std::fmt::Display for RequestError {
             }
             Self::InvalidPath => {
                 write!(f, "Invalid Path")
+            }
+            Self::InvalidRequestParameter(parameter) => {
+                write!(f, "Invalid request parameter: {parameter}")
             }
             Self::UrlTooLong => {
                 write!(f, "The address is longer than the 1024 bytes Gemini allows")

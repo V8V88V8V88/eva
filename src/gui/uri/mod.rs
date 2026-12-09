@@ -1,5 +1,5 @@
 use {
-    crate::{config::get_config_dir, BOOKMARKS, SEARCH},
+    crate::{BOOKMARKS, SEARCH, config::get_config_dir},
     serde::{Deserialize, Serialize},
     std::{collections::HashMap, fs, path::PathBuf},
 };

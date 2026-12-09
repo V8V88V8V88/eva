@@ -2,3 +2,6 @@
 tags
 tags.lock
 tags.temp
+/build-aux/build
+/build-aux/repo
+.flatpak-builder

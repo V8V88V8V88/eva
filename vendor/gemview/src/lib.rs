@@ -261,7 +261,18 @@ impl GemView {
     fn render_pixbuf(&self, pixbuf: &gtk::gdk_pixbuf::Pixbuf) -> gtk::Image {
         self.clear();
         let (buf, mut iter) = self.get_iter();
-        let texture = gtk::gdk::Texture::for_pixbuf(pixbuf);
+        let format = if pixbuf.has_alpha() {
+            gtk::gdk::MemoryFormat::R8g8b8a8
+        } else {
+            gtk::gdk::MemoryFormat::R8g8b8
+        };
+        let texture = gtk::gdk::MemoryTexture::new(
+            pixbuf.width(),
+            pixbuf.height(),
+            format,
+            &pixbuf.read_pixel_bytes(),
+            pixbuf.rowstride() as usize,
+        );
         let image = gtk::Image::from_paintable(Some(&texture));
         image.set_hexpand(true);
         image.set_halign(gtk::Align::Fill);
@@ -387,6 +398,7 @@ impl GemView {
         let (scheme, _) = link.split_once(':').unwrap_or((old, ""));
         let start = match scheme {
             "gemini" => "<span color=\"#0000ff\"> 🛰️  </span>",
+            "titan" => "<span color=\"#0000ff\"> 📤  </span>",
             "spartan" => "<span color=\"#0000ff\"> 🗡️ </span>",
             "gopher" => "<span color=\"#00ff00\"> 🕳️  </span>",
             "finger" => "<span color=\"#00ffff\"> 👉 </span>",
@@ -551,16 +563,16 @@ impl GemView {
 
     /// Clears the text buffer
     pub fn clear(&self) {
-        let buf = gtk::prelude::TextViewExt::buffer(self);
-        let (mut start, mut end) = buf.bounds();
-        buf.delete(&mut start, &mut end);
+        let old = gtk::prelude::TextViewExt::buffer(self);
+        let new = gtk::TextBuffer::new(Some(&old.tag_table()));
+        gtk::prelude::TextViewExt::set_buffer(self, Some(&new));
     }
 
     fn absolute_url(&self, url: &str) -> Result<Url, Box<dyn std::error::Error>> {
         match Url::parse(url) {
             Ok(u) => match u.scheme() {
-                "about" | "gemini" | "mercury" | "data" | "gopher" | "finger" | "file"
-                | "spartan" => Ok(u),
+                "about" | "gemini" | "titan" | "mercury" | "data" | "gopher" | "finger"
+                | "file" | "spartan" => Ok(u),
                 s => {
                     self.emit_by_name::<()>("request-unsupported-scheme", &[&url.to_string()]);
                     Err(format!("unsupported-scheme: {s}").into())
@@ -596,6 +608,7 @@ impl GemView {
             "about" => self.load_about(&url),
             "data" => self.load_data(&url),
             "gemini" => self.load_gemini(url),
+            "titan" => self.load_titan(url),
             "gopher" => self.load_gopher(url),
             "file" => self.load_file(&url),
             "finger" => self.load_finger(url),
@@ -858,6 +871,116 @@ impl GemView {
         );
     }
 
+    /// Uploads a file to a Titan URL using Gemini's TLS and TOFU trust store.
+    pub fn post_titan(&self, url: Url, data: Vec<u8>, mime: String, token: String) {
+        let req_url = url.clone();
+        let known_hosts = PathBuf::from(self.known_hosts());
+        let client_certs = PathBuf::from(self.client_certs());
+        self.spawn_request(
+            move || match gemini::titan::upload(
+                &req_url,
+                &data,
+                &mime,
+                (!token.is_empty()).then_some(token.as_str()),
+                &known_hosts,
+                Some(&client_certs),
+            ) {
+                Ok(response) => match response.status {
+                    gemini::protocol::StatusCode::Success(_) => {
+                        let mime = if response.meta.starts_with("text/gemini") {
+                            String::from("text/gemini")
+                        } else if let Some((mime, _)) = response.meta.split_once(';') {
+                            String::from(mime)
+                        } else {
+                            response.meta
+                        };
+                        Response::Success(Content {
+                            url: Some(req_url.to_string()),
+                            mime,
+                            bytes: response.data,
+                        })
+                    }
+                    gemini::protocol::StatusCode::Redirect(_) => Response::Redirect(response.meta),
+                    gemini::protocol::StatusCode::ClientCertRequired(_) => {
+                        Response::CertificateRequired {
+                            host: req_url.host_str().unwrap_or_default().to_string(),
+                            url: req_url.to_string(),
+                            meta: response.meta,
+                            code: u8::from(response.status),
+                        }
+                    }
+                    status => Response::Error(gemini_error(status, &response.meta)),
+                },
+                Err(RequestError::CertificateChanged {
+                    host,
+                    fingerprint,
+                    expires,
+                }) => Response::CertificateChanged {
+                    host,
+                    fingerprint,
+                    expires,
+                },
+                Err(error) => Response::Error(format!("{error}")),
+            },
+            move |viewer, response| match response {
+                Response::Success(content) => {
+                    viewer.process_gemini_response_success(&content, &url);
+                }
+                Response::Redirect(target) => match url.join(target.trim()) {
+                    Ok(next) if next.scheme() == "gemini" => viewer.visit(next.as_str()),
+                    Ok(next) => {
+                        viewer.fail_load(
+                            &url.to_string(),
+                            format!("The upload redirects to {next}, outside Gemini"),
+                        );
+                        viewer.emit_by_name::<()>(
+                            "request-cross-protocol-redirect",
+                            &[&url.to_string(), &next.to_string()],
+                        );
+                    }
+                    Err(error) => viewer.fail_load(&url.to_string(), format!("{error}")),
+                },
+                Response::CertificateChanged {
+                    host,
+                    fingerprint,
+                    expires,
+                } => {
+                    viewer.fail_load(
+                        &url.to_string(),
+                        format!("The certificate for {host} has changed"),
+                    );
+                    viewer.emit_by_name::<()>(
+                        "certificate-changed",
+                        &[&host, &fingerprint, &expires, &url.to_string()],
+                    );
+                }
+                Response::CertificateRequired {
+                    host,
+                    url: final_url,
+                    meta,
+                    code,
+                } => {
+                    let status = gemini::protocol::StatusCode::ClientCertRequired(code % 10);
+                    viewer.fail_load(&final_url, gemini_error(status, &meta));
+                    let has_cert = Url::parse(&final_url)
+                        .is_ok_and(|u| viewer.client_certificate_scope(&u).is_some());
+                    viewer.emit_by_name::<()>(
+                        "certificate-required",
+                        &[&host, &meta, &code, &has_cert, &final_url],
+                    );
+                }
+                Response::Error(error) => viewer.fail_load(&url.to_string(), error),
+                Response::RequestInput(_) => unreachable!(),
+            },
+        );
+    }
+
+    fn load_titan(&self, url: Url) {
+        let uri = url.to_string();
+        self.append_history(&uri);
+        self.emit_by_name::<()>("request-titan-upload", &[&uri]);
+    }
+
     fn load_gemini(&self, url: Url) {
         let u = url.clone();
         let known_hosts = PathBuf::from(self.known_hosts());
@@ -867,21 +990,22 @@ impl GemView {
                 let mut url = u;
                 let mut redirects = 0;
                 loop {
-                    let response = match gemini::request::request(&url, &known_hosts, Some(&client_certs)) {
-                        Ok(r) => r,
-                        Err(RequestError::CertificateChanged {
-                            host,
-                            fingerprint,
-                            expires,
-                        }) => {
-                            break Response::CertificateChanged {
+                    let response =
+                        match gemini::request::request(&url, &known_hosts, Some(&client_certs)) {
+                            Ok(r) => r,
+                            Err(RequestError::CertificateChanged {
                                 host,
                                 fingerprint,
                                 expires,
+                            }) => {
+                                break Response::CertificateChanged {
+                                    host,
+                                    fingerprint,
+                                    expires,
+                                };
                             }
-                        }
-                        Err(error) => break Response::Error(format!("{error}")),
-                    };
+                            Err(error) => break Response::Error(format!("{error}")),
+                        };
                     match response.status {
                         gemini::protocol::StatusCode::Redirect(c) => {
                             redirects += 1;
@@ -1283,6 +1407,20 @@ impl GemView {
         })
     }
 
+    /// Connects to the signal emitted when a Titan URL is visited and requires
+    /// the user to choose content to upload.
+    pub fn connect_request_titan_upload<F: Fn(&Self, String) + 'static>(
+        &self,
+        f: F,
+    ) -> glib::SignalHandlerId {
+        self.connect_local("request-titan-upload", true, move |values| {
+            let obj = values[0].get::<Self>().unwrap();
+            let uri = values[1].get::<String>().unwrap();
+            f(&obj, uri);
+            None
+        })
+    }
+
     pub fn connect_certificate_changed<F: Fn(&Self, String, String, i64, String) + 'static>(
         &self,
         f: F,
@@ -1311,7 +1449,9 @@ impl GemView {
         })
     }
 
-    pub fn connect_certificate_required<F: Fn(&Self, String, String, u8, bool, String) + 'static>(
+    pub fn connect_certificate_required<
+        F: Fn(&Self, String, String, u8, bool, String) + 'static,
+    >(
         &self,
         f: F,
     ) -> glib::SignalHandlerId {

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.v8v88v8v88.eva</id>
+  <name>Eva</name>
+  <summary>Browse Gemini, Gopher and the small web</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <developer id="com.v8v88v8v88">
+    <name>Vaibhav Pratap Singh</name>
+  </developer>
+  <description>
+    <p>
+      Eva is a native GTK browser for the small web. It focuses on a simple
+      interface and clear, readable page rendering, with quotes and
+      preformatted text shown on colored cards.
+    </p>
+    <p>Supported protocols:</p>
+    <ul>
+      <li>Gemini, with TOFU certificate checks and client certificates</li>
+      <li>Titan uploads</li>
+      <li>Gopher</li>
+      <li>Spartan, including uploads</li>
+      <li>Finger</li>
+      <li>Data URLs</li>
+    </ul>
+    <p>
+      Eva has tabs, bookmarks, browsing history, downloads, configurable
+      keyboard shortcuts, and user chosen fonts and colors.
+    </p>
+  </description>
+  <launchable type="desktop-id">com.v8v88v8v88.eva.desktop</launchable>
+  <provides>
+    <binary>eva</binary>
+  </provides>
+  <url type="homepage">https://github.com/V8V88V8V88/eva</url>
+  <url type="bugtracker">https://github.com/V8V88V8V88/eva/issues</url>
+  <url type="vcs-browser">https://github.com/V8V88V8V88/eva</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Reading a Gemini capsule</caption>
+      <image>https://raw.githubusercontent.com/V8V88V8V88/eva/v0.5.0/data/screenshots/home.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Preformatted text on colored cards</caption>
+      <image>https://raw.githubusercontent.com/V8V88V8V88/eva/v0.5.0/data/screenshots/cards.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Long form gemtext</caption>
+      <image>https://raw.githubusercontent.com/V8V88V8V88/eva/v0.5.0/data/screenshots/gemtext.png</image>
+    </screenshot>
+  </screenshots>
+  <branding>
+    <color type="primary" scheme_preference="light">#a3c4f3</color>
+    <color type="primary" scheme_preference="dark">#1e3a5f</color>
+  </branding>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <categories>
+    <category>Network</category>
+  </categories>
+  <keywords>
+    <keyword>gemini</keyword>
+    <keyword>gopher</keyword>
+    <keyword>spartan</keyword>
+    <keyword>finger</keyword>
+    <keyword>smolweb</keyword>
+  </keywords>
+  <releases>
+    <release version="0.5.0" date="2026-12-09">
+      <description>
+        <p>First release of the maintained fork.</p>
+        <ul>
+          <li>Ported to GTK 4.24 and libadwaita, with a tab overview and the libadwaita About dialog</li>
+          <li>Browsing history, and a private mode that does not save it</li>
+          <li>Gemini: TOFU certificate checks, client certificates and a site information popover</li>
+          <li>Gemini: readable error pages, safer redirects and relative redirect support</li>
+          <li>Titan uploads</li>
+          <li>Fixed a crash when a page loaded with the pointer over a quote or preformatted block</li>
+          <li>Available as a Flatpak</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.4.1" date="2022-06-07"/>
+  </releases>
+</component>

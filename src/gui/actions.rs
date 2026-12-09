@@ -229,8 +229,6 @@ pub fn add(gui: &Rc<Gui>, app: &gtk::Application) {
             }
             "new_window" => {
                 action.connect_activate(clone!(
-                    #[weak]
-                    gui,
                     #[strong]
                     app,
                     move |_, _| {

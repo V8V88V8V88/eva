@@ -107,7 +107,13 @@ impl Scope {
         let host: String = self
             .host
             .chars()
-            .map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' })
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '.' || c == '-' {
+                    c
+                } else {
+                    '_'
+                }
+            })
             .collect();
         let digest = Sha256::digest(self.path.as_bytes());
         let tag: String = digest[..6].iter().map(|b| format!("{b:02x}")).collect();
@@ -267,7 +273,10 @@ mod tests {
         generate(&Scope::from_url(&deeper).unwrap(), &dir).unwrap();
         assert_eq!(find(&app, &dir).unwrap().0.path, "/app");
         assert_eq!(
-            find(&url("gemini://example.org/app/private/x"), &dir).unwrap().0.path,
+            find(&url("gemini://example.org/app/private/x"), &dir)
+                .unwrap()
+                .0
+                .path,
             "/app/private"
         );
         assert!(find(&url("gemini://example.org/"), &dir).is_none());

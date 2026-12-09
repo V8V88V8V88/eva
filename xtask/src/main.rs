@@ -1,7 +1,7 @@
 use {
     std::{env, fs, path::PathBuf},
     tiny_skia::Transform,
-    usvg::{Options, Tree},
+    usvg::{Options, Resolvers, Tree},
 };
 
 use std::error::Error;
@@ -25,7 +25,7 @@ fn png(tree: &Tree, size: u32) -> Result<(), Box<dyn Error>> {
         fs::create_dir_all(&outdir)?;
     }
     let mut outfile = outdir;
-    outfile.push("eva.png");
+    outfile.push("com.v8v88v8v88.eva.png");
     let infile: PathBuf = ["data", "eva.svg"].iter().collect();
     println!("    {} -> {}", infile.display(), outfile.display());
     pixmap.save_png(outfile)?;
@@ -36,7 +36,7 @@ fn iconvert() -> Result<(), Box<dyn Error>> {
     println!("Creating png icons from svg:");
     let infile: PathBuf = ["data", "eva.svg"].iter().collect();
     let data = fs::read(&infile)?;
-    let tree = Tree::from_data(&data, &Options::default())?;
+    let tree = Tree::from_data(&data, &Options::default(), &Resolvers::default())?;
     for size in [128, 64, 48, 32] {
         png(&tree, size)?;
     }
@@ -50,8 +50,8 @@ fn copy_data() -> Result<(), Box<dyn Error>> {
         fs::create_dir_all(&appdir)?;
     }
     let mut outfile = appdir;
-    outfile.push("org.hitchhiker-linux.eva.desktop");
-    let infile: PathBuf = ["data", "org.hitchhiker-linux.eva.desktop"]
+    outfile.push("com.v8v88v8v88.eva.desktop");
+    let infile: PathBuf = ["data", "com.v8v88v8v88.eva.desktop"]
         .iter()
         .collect();
     fs::copy(&infile, &outfile)?;
@@ -65,7 +65,7 @@ fn copy_data() -> Result<(), Box<dyn Error>> {
         fs::create_dir_all(&icondir)?;
     }
     let mut outfile = icondir;
-    outfile.push("eva.svg");
+    outfile.push("com.v8v88v8v88.eva.svg");
     let infile: PathBuf = ["data", "eva.svg"].iter().collect();
     fs::copy(&infile, &outfile)?;
     println!("    {} -> {}", infile.display(), outfile.display());

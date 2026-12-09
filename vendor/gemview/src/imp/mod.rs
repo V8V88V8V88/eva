@@ -1,7 +1,7 @@
 use {
     gtk::{
         glib,
-        glib::{subclass::Signal, Properties},
+        glib::{Properties, subclass::Signal},
         pango::{FontDescription, Style, Weight},
         prelude::*,
         subclass::prelude::*,
@@ -187,6 +187,9 @@ impl ObjectImpl for GemView {
                     .param_types([glib::Type::STRING, glib::Type::STRING])
                     .build(),
                 Signal::builder("request-upload")
+                    .param_types([glib::Type::STRING])
+                    .build(),
+                Signal::builder("request-titan-upload")
                     .param_types([glib::Type::STRING])
                     .build(),
                 Signal::builder("certificate-changed")

@@ -1,5 +1,5 @@
 use bucky::gopher;
-use gtk::{gdk::Cursor, glib, pango::FontDescription, Label};
+use gtk::{Label, gdk::Cursor, glib, pango::FontDescription};
 
 pub(crate) trait ToLabel {
     fn to_label(&self, _: &FontDescription) -> Label;

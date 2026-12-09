@@ -1,7 +1,7 @@
 use gtk::{
+    CompositeTemplate,
     glib::{self, subclass::InitializingObject},
     subclass::prelude::*,
-    CompositeTemplate,
 };
 
 #[derive(CompositeTemplate, Default)]

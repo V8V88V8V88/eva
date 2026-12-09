@@ -2,10 +2,10 @@ mod imp;
 
 use {
     crate::{
+        CONFIG,
         config::{
             Colors, Config, DownloadScheme, Font, Fonts, General, NewPage, ShowTabs, TabPosition,
         },
-        CONFIG,
     },
     gtk::{
         glib::{self, Object},
@@ -216,13 +216,13 @@ impl Prefs {
         })
     }
 
-    pub fn set_general(&self, gen: &General) {
-        self.set_homepage(&gen.homepage);
-        self.set_new_page(&gen.new_page);
-        self.set_show_tabs(&gen.show_tabs);
-        self.set_tab_position(&gen.tab_position);
-        self.set_download_scheme(&gen.download_scheme);
-        self.set_download_location(match &gen.download_location {
+    pub fn set_general(&self, general: &General) {
+        self.set_homepage(&general.homepage);
+        self.set_new_page(&general.new_page);
+        self.set_show_tabs(&general.show_tabs);
+        self.set_tab_position(&general.tab_position);
+        self.set_download_scheme(&general.download_scheme);
+        self.set_download_location(match &general.download_location {
             Some(loc) => loc,
             None => "~/Downloads",
         });

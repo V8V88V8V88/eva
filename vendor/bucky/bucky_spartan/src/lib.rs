@@ -95,8 +95,12 @@ impl Response {
                 };
                 common::Response::Success(content)
             }
-            Status::ClientError => common::Response::Error(spartan_error("Client error", &self.meta)),
-            Status::ServerError => common::Response::Error(spartan_error("Server error", &self.meta)),
+            Status::ClientError => {
+                common::Response::Error(spartan_error("Client error", &self.meta))
+            }
+            Status::ServerError => {
+                common::Response::Error(spartan_error("Server error", &self.meta))
+            }
         }
     }
 }

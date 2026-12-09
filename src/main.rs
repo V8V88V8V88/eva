@@ -1,6 +1,6 @@
 #![warn(clippy::all, clippy::pedantic)]
 #![doc = include_str!("../README.md")]
-use std::sync::{atomic::AtomicBool, LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex, atomic::AtomicBool};
 /// Everything bookmark related
 pub mod bookmarks;
 /// Handles getting the configuration data to and from disk
